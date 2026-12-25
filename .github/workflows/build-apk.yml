@@ -1,0 +1,63 @@
+name: Build HAIBUL AI Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Test APK (Release)
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze code
+        run: flutter analyze
+
+      - name: Run widget tests
+        run: flutter test
+
+      - name: Build installable test APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: haibul-ai-test-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release for direct download
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/heads/')
+        with:
+          tag_name: v1.0.0-build.${{ github.run_number }}
+          name: HAIBUL AI Test Build #${{ github.run_number }}
+          body: |
+            Installable Android Test APK for **HAIBUL AI — Liquid Glass Redesign**.
+
+            1. Download `app-release.apk` below.
+            2. Open it on your Android phone and allow installation from your browser/files app.
+            3. Launch **HAIBUL AI**.
+          files: build/app/outputs/flutter-apk/app-release.apk
