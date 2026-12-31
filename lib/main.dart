@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'screens/app_shell.dart';
+import 'screens/startup_splash_screen.dart';
 import 'state/app_state.dart';
 import 'theme/haibul_theme.dart';
 
@@ -19,7 +20,13 @@ void main() {
 }
 
 class HaibulAiApp extends StatefulWidget {
-  const HaibulAiApp({super.key});
+  const HaibulAiApp({
+    super.key,
+    this.skipSplash = false,
+  });
+
+  /// Allows focused widget tests to jump straight to the Home dashboard.
+  final bool skipSplash;
 
   @override
   State<HaibulAiApp> createState() => _HaibulAiAppState();
@@ -27,6 +34,15 @@ class HaibulAiApp extends StatefulWidget {
 
 class _HaibulAiAppState extends State<HaibulAiApp> {
   final HaibulAppState _appState = HaibulAppState();
+  late final Future<void> _initFuture;
+  late bool _showSplash;
+
+  @override
+  void initState() {
+    super.initState();
+    _showSplash = !widget.skipSplash;
+    _initFuture = _appState.initialize();
+  }
 
   @override
   void dispose() {
@@ -43,7 +59,20 @@ class _HaibulAiAppState extends State<HaibulAiApp> {
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.dark,
         theme: HaibulTheme.build(),
-        home: const AppShell(),
+        home: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 420),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: _showSplash
+              ? StartupSplashScreen(
+                  key: const ValueKey('startup_splash'),
+                  initFuture: _initFuture,
+                  onReady: () {
+                    if (mounted) setState(() => _showSplash = false);
+                  },
+                )
+              : const AppShell(key: ValueKey('app_shell')),
+        ),
       ),
     );
   }

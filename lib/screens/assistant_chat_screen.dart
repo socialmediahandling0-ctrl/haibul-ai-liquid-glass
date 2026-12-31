@@ -246,29 +246,114 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
                                     ),
                                     child: Padding(
                                       padding: const EdgeInsets.only(bottom: 12),
-                                      child: isUser
-                                          ? LiquidGlassContainer(
-                                              borderRadius: 20,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 15,
-                                                vertical: 11,
-                                              ),
-                                              accentColor: profile.primaryColor,
-                                              secondaryAccent:
-                                                  profile.secondaryColor,
-                                              surfaceAlpha: 0.16,
-                                              child: Text(
-                                                entry.text,
-                                                style: const TextStyle(
-                                                  fontSize: 14.5,
-                                                  height: 1.4,
-                                                  color:
-                                                      HaibulColors.frostWhite,
+                                        child: isUser
+                                            ? LiquidGlassContainer(
+                                                borderRadius: 20,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 15,
+                                                  vertical: 11,
                                                 ),
-                                              ),
-                                            )
-                                          : Container(
+                                                accentColor:
+                                                    profile.primaryColor,
+                                                secondaryAccent:
+                                                    profile.secondaryColor,
+                                                surfaceAlpha: 0.16,
+                                                child: Text(
+                                                  entry.text,
+                                                  style: const TextStyle(
+                                                    fontSize: 14.5,
+                                                    height: 1.4,
+                                                    color:
+                                                        HaibulColors.frostWhite,
+                                                  ),
+                                                ),
+                                              )
+                                            : entry.kind ==
+                                                    MessageKind.assistantReply
+                                                ? LiquidGlassContainer(
+                                                    borderRadius: 20,
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 15,
+                                                      vertical: 11,
+                                                    ),
+                                                    accentColor:
+                                                        profile.highlightColor,
+                                                    secondaryAccent:
+                                                        profile.primaryColor,
+                                                    surfaceAlpha: 0.10,
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Text(
+                                                          entry.text.isEmpty &&
+                                                                  entry
+                                                                      .isStreaming
+                                                              ? 'Thinking…'
+                                                              : entry.text,
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 14.5,
+                                                            height: 1.45,
+                                                            color: HaibulColors
+                                                                .frostWhite,
+                                                          ),
+                                                        ),
+                                                        if (!entry
+                                                                .isStreaming &&
+                                                            entry.text
+                                                                .isNotEmpty) ...[
+                                                          const SizedBox(
+                                                              height: 6),
+                                                          InkWell(
+                                                            onTap: () => state
+                                                                    .isSpeaking
+                                                                ? state
+                                                                    .stopSpeaking()
+                                                                : state
+                                                                    .speakText(
+                                                                    entry.text,
+                                                                  ),
+                                                            child: Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Icon(
+                                                                  state.isSpeaking
+                                                                      ? Icons
+                                                                          .stop_circle_outlined
+                                                                      : Icons
+                                                                          .volume_up_outlined,
+                                                                  size: 14,
+                                                                  color: profile
+                                                                      .highlightColor,
+                                                                ),
+                                                                const SizedBox(
+                                                                    width: 4),
+                                                                Text(
+                                                                  state.isSpeaking
+                                                                      ? 'Stop'
+                                                                      : 'Speak',
+                                                                  style:
+                                                                      TextStyle(
+                                                                    fontSize:
+                                                                        11,
+                                                                    color: profile
+                                                                        .highlightColor,
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ],
+                                                    ),
+                                                  )
+                                                : Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                 horizontal: 13,

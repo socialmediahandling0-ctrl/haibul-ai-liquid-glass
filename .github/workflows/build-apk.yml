@@ -1,63 +1,109 @@
-name: Build HAIBUL AI Android APK
+name: HAIBUL AI Release Build
 
 on:
   push:
-    branches: [ main, master ]
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 jobs:
-  build-apk:
-    name: Build Test APK (Release)
+  verify:
+    name: Verify Code & Tests
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
 
+  release:
+    name: Build Signed APK & Play Store AAB
+    needs: verify
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-
+    env:
+      HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Check signing secret availability
+        if: env.HAS_SIGNING != 'true'
+        run: |
+          echo "::warning::Production signing secrets are not configured. Skipping signed GitHub Release publication."
+          echo "Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD in GitHub repository secrets."
+          echo "Never publish debug-signed APKs as production releases."
 
-      - name: Analyze code
-        run: flutter analyze
+      - name: Decode upload keystore securely
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
 
-      - name: Run widget tests
-        run: flutter test
+      - name: Build signed obfuscated release APK
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --release --obfuscate --split-debug-info=build/debug-info-apk \
+            ${{ vars.HAIBUL_API_BASE_URL != '' && format('--dart-define=HAIBUL_API_BASE_URL={0}', vars.HAIBUL_API_BASE_URL) || '' }}
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
 
-      - name: Build installable test APK
-        run: flutter build apk --release
+      - name: Build signed obfuscated Play Store AAB
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          flutter build appbundle --release --obfuscate --split-debug-info=build/debug-info-aab \
+            ${{ vars.HAIBUL_API_BASE_URL != '' && format('--dart-define=HAIBUL_API_BASE_URL={0}', vars.HAIBUL_API_BASE_URL) || '' }}
+          test -s build/app/outputs/bundle/release/app-release.aab
+          ls -lh build/app/outputs/bundle/release/app-release.aab
 
-      - name: Upload APK artifact
+      - name: Upload signed release artifacts
+        if: env.HAS_SIGNING == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: haibul-ai-test-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: haibul-ai-signed-release
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
 
-      - name: Publish GitHub Release for direct download
+      - name: Publish signed GitHub Release
+        if: env.HAS_SIGNING == 'true' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/heads/')
         with:
-          tag_name: v1.0.0-build.${{ github.run_number }}
-          name: HAIBUL AI Test Build #${{ github.run_number }}
-          body: |
-            Installable Android Test APK for **HAIBUL AI — Liquid Glass Redesign**.
+          generate_release_notes: true
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
 
-            1. Download `app-release.apk` below.
-            2. Open it on your Android phone and allow installation from your browser/files app.
-            3. Launch **HAIBUL AI**.
-          files: build/app/outputs/flutter-apk/app-release.apk
+      - name: Clean up decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-keystore.jks"
