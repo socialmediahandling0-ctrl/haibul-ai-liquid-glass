@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/assistant_profile.dart';
+import '../models/conversation.dart';
 import '../state/app_state.dart';
 import '../theme/haibul_theme.dart';
 import '../utils/spatial_route.dart';
@@ -19,6 +20,7 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   AssistantId? _filter;
   String _query = '';
+  bool _showArchived = false;
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -31,6 +33,71 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
     return '$h:$m';
+  }
+
+  Future<void> _renameDialog(
+    BuildContext context,
+    HaibulAppState state,
+    ConversationThread thread,
+  ) async {
+    final ctrl = TextEditingController(text: thread.title);
+    final newTitle = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: LiquidGlassContainer(
+          borderRadius: 24,
+          padding: const EdgeInsets.all(20),
+          accentColor: HaibulColors.electricBlue,
+          secondaryAccent: HaibulColors.violet,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Rename Conversation',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: HaibulColors.frostWhite,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                style: const TextStyle(color: HaibulColors.frostWhite),
+                decoration: const InputDecoration(
+                  hintText: 'Conversation title',
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: Colors.white24),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+                    child: const Text('Save'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    ctrl.dispose();
+    if (newTitle != null && newTitle.isNotEmpty) {
+      state.renameConversation(thread.id, newTitle);
+    }
   }
 
   Future<void> _confirmClear(BuildContext context, HaibulAppState state) async {
@@ -58,7 +125,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'This removes all draft messages saved during this session.',
+                'This removes all conversations saved during this session.',
                 style: TextStyle(fontSize: 13.5, color: HaibulColors.mutedIce),
               ),
               const SizedBox(height: 20),
@@ -91,18 +158,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final state = HaibulScope.of(context);
-    final drafts = state.userDraftEntries.where((entry) {
-      if (_filter != null && entry.assistantId != _filter) return false;
-      if (_query.isNotEmpty &&
-          !entry.text.toLowerCase().contains(_query.toLowerCase())) {
-        return false;
+    final source = _showArchived
+        ? state.archivedConversations
+        : state.activeConversations;
+
+    final threads = source.where((thread) {
+      if (_filter != null && thread.assistantId != _filter) return false;
+      if (_query.isNotEmpty) {
+        final q = _query.toLowerCase();
+        final inTitle = thread.title.toLowerCase().contains(q);
+        final inBody =
+            thread.entries.any((e) => e.text.toLowerCase().contains(q));
+        if (!inTitle && !inBody) return false;
       }
       return true;
-    }).toList().reversed.toList();
+    }).toList();
 
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
-        if (n.metrics.axis == Axis.vertical) widget.onScrollOffset(n.metrics.pixels);
+        if (n.metrics.axis == Axis.vertical) {
+          widget.onScrollOffset(n.metrics.pixels);
+        }
         return false;
       },
       child: SafeArea(
@@ -133,13 +209,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Local History',
+                            _showArchived ? 'Archived Sessions' : 'Local History',
                             style: Theme.of(context).textTheme.headlineMedium,
                           ),
                         ],
                       ),
                     ),
-                    if (state.userDraftEntries.isNotEmpty)
+                    if (state.archivedConversations.isNotEmpty || _showArchived)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: GlassIconButton(
+                          icon: _showArchived
+                              ? Icons.history_rounded
+                              : Icons.restore_from_trash_rounded,
+                          tooltip: _showArchived
+                              ? 'Show active history'
+                              : 'Restore archived sessions',
+                          accentColor: HaibulColors.cyan,
+                          onTap: () =>
+                              setState(() => _showArchived = !_showArchived),
+                        ),
+                      ),
+                    if (state.activeConversations.isNotEmpty ||
+                        state.archivedConversations.isNotEmpty)
                       GlassIconButton(
                         icon: Icons.delete_outline_rounded,
                         tooltip: 'Clear history',
@@ -154,7 +246,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 // Search bar
                 LiquidGlassContainer(
                   borderRadius: 20,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   surfaceAlpha: 0.08,
                   glowIntensity: 0.08,
                   child: Row(
@@ -174,7 +267,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             color: HaibulColors.frostWhite,
                           ),
                           decoration: const InputDecoration(
-                            hintText: 'Search local draft prompts...',
+                            hintText: 'Search conversations or messages...',
                             border: InputBorder.none,
                           ),
                         ),
@@ -221,7 +314,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
                 const SizedBox(height: 22),
 
-                if (drafts.isEmpty)
+                if (threads.isEmpty)
                   LiquidGlassContainer(
                     borderRadius: 28,
                     padding: const EdgeInsets.symmetric(
@@ -239,7 +332,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             shape: BoxShape.circle,
                             gradient: LinearGradient(
                               colors: [
-                                HaibulColors.electricBlue.withValues(alpha: 0.25),
+                                HaibulColors.electricBlue
+                                    .withValues(alpha: 0.25),
                                 HaibulColors.violet.withValues(alpha: 0.22),
                               ],
                             ),
@@ -256,9 +350,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          _query.isNotEmpty || _filter != null
-                              ? 'No Matching Drafts'
-                              : 'No Sessions Yet',
+                          _showArchived
+                              ? 'Archive Is Empty'
+                              : (_query.isNotEmpty || _filter != null
+                                  ? 'No Matching Conversations'
+                                  : 'No Sessions Yet'),
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -310,86 +406,129 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   )
                 else
-                  ...drafts.map((entry) {
-                    final profile = AssistantProfile.byId(entry.assistantId);
+                  ...threads.map((thread) {
+                    final profile = AssistantProfile.byId(thread.assistantId);
+                    final preview = thread.entries.isNotEmpty
+                        ? thread.entries.first.text
+                        : '';
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: LiquidPressScale(
-                        onTap: () {
-                          Navigator.of(context).push(
-                            buildSpatialRoute<void>(
-                              AssistantChatScreen(profile: profile),
-                            ),
-                          );
-                        },
-                        child: LiquidGlassContainer(
-                          borderRadius: 22,
-                          padding: const EdgeInsets.all(15),
-                          accentColor: profile.primaryColor,
-                          secondaryAccent: profile.secondaryColor,
-                          surfaceAlpha: 0.085,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              buildSpatialRoute<void>(
-                                AssistantChatScreen(profile: profile),
-                              ),
-                            );
-                          },
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AssistantVisualEmblem(profile: profile, size: 38),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Text(
-                                          profile.name,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: profile.highlightColor,
-                                          ),
+                      child: LiquidGlassContainer(
+                        borderRadius: 22,
+                        padding: const EdgeInsets.all(15),
+                        accentColor: profile.primaryColor,
+                        secondaryAccent: profile.secondaryColor,
+                        surfaceAlpha: 0.085,
+                        onTap: _showArchived
+                            ? null
+                            : () {
+                                state.openConversation(thread);
+                                Navigator.of(context).push(
+                                  buildSpatialRoute<void>(
+                                    AssistantChatScreen(profile: profile),
+                                  ),
+                                );
+                              },
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AssistantVisualEmblem(profile: profile, size: 38),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        profile.name,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: profile.highlightColor,
                                         ),
-                                        const Spacer(),
-                                        Text(
-                                          _formatTime(entry.timestamp),
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: HaibulColors.mutedIce
-                                                .withValues(alpha: 0.72),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      entry.text,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        height: 1.38,
-                                        color: HaibulColors.frostWhite,
                                       ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        _formatTime(thread.updatedAt),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: HaibulColors.mutedIce
+                                              .withValues(alpha: 0.72),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    thread.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: HaibulColors.frostWhite,
                                     ),
-                                    const SizedBox(height: 6),
+                                  ),
+                                  if (preview.isNotEmpty &&
+                                      preview != thread.title) ...[
+                                    const SizedBox(height: 3),
                                     Text(
-                                      'Local draft • Awaiting backend connection',
+                                      preview,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 10.5,
+                                        fontSize: 12.2,
                                         color: HaibulColors.mutedIce
-                                            .withValues(alpha: 0.72),
+                                            .withValues(alpha: 0.85),
                                       ),
                                     ),
                                   ],
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                            PopupMenuButton<String>(
+                              icon: const Icon(
+                                Icons.more_vert_rounded,
+                                size: 19,
+                                color: HaibulColors.mutedIce,
+                              ),
+                              color: HaibulColors.midnightNavy,
+                              onSelected: (action) {
+                                switch (action) {
+                                  case 'rename':
+                                    _renameDialog(context, state, thread);
+                                  case 'archive':
+                                    state.archiveConversation(thread.id);
+                                  case 'restore':
+                                    state.restoreConversation(thread.id);
+                                  case 'delete':
+                                    state.deleteConversationPermanently(
+                                        thread.id);
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                if (!_showArchived) ...[
+                                  const PopupMenuItem(
+                                    value: 'rename',
+                                    child: Text('Rename'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'archive',
+                                    child: Text('Archive (Recoverable)'),
+                                  ),
+                                ] else
+                                  const PopupMenuItem(
+                                    value: 'restore',
+                                    child: Text('Restore Session'),
+                                  ),
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Delete Permanently'),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     );

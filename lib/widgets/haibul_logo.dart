@@ -1,12 +1,12 @@
-import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../theme/haibul_theme.dart';
 
-/// Geometric vector brand mark and typography lockup for HAIBUL AI.
+/// Official HAIBUL AI brand mark (custom uploaded glowing orb logo)
+/// framed in a luminous Liquid Glass ring with typography lockup.
 class HaibulLogo extends StatelessWidget {
   const HaibulLogo({
     super.key,
-    this.markSize = 32,
+    this.markSize = 34,
     this.showSubtitle = false,
   });
 
@@ -18,10 +18,49 @@ class HaibulLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
+        Container(
           width: markSize,
           height: markSize,
-          child: CustomPaint(painter: _HaibulMarkPainter()),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: HaibulColors.violet.withValues(alpha: 0.45),
+                blurRadius: 12,
+                spreadRadius: -1,
+              ),
+              BoxShadow(
+                color: HaibulColors.electricBlue.withValues(alpha: 0.28),
+                blurRadius: 8,
+              ),
+            ],
+            border: Border.all(
+              color: HaibulColors.iceBlue.withValues(alpha: 0.42),
+              width: 1.0,
+            ),
+          ),
+          child: ClipOval(
+            child: Image.asset(
+              'assets/images/haibul_logo.png',
+              width: markSize,
+              height: markSize,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+              semanticLabel: 'HAIBUL AI logo',
+              errorBuilder: (context, error, stackTrace) => DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      HaibulColors.violet,
+                      HaibulColors.electricBlue.withValues(alpha: 0.7),
+                      HaibulColors.spaceBlack,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
         const SizedBox(width: 10),
         Flexible(
@@ -71,93 +110,4 @@ class HaibulLogo extends StatelessWidget {
       ],
     );
   }
-}
-
-class _HaibulMarkPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final r = size.shortestSide * 0.44;
-
-    // Outer ambient bloom.
-    final bloom = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          HaibulColors.electricBlue.withValues(alpha: 0.5),
-          HaibulColors.violet.withValues(alpha: 0.22),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromCircle(center: center, radius: r * 1.45));
-    canvas.drawCircle(center, r * 1.45, bloom);
-
-    // Translucent glass hexagonal prism outline.
-    final hex = Path();
-    for (var i = 0; i < 6; i++) {
-      final angle = (math.pi / 3) * i - math.pi / 2;
-      final pt = Offset(
-        center.dx + r * math.cos(angle),
-        center.dy + r * math.sin(angle),
-      );
-      if (i == 0) {
-        hex.moveTo(pt.dx, pt.dy);
-      } else {
-        hex.lineTo(pt.dx, pt.dy);
-      }
-    }
-    hex.close();
-
-    final hexFill = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          HaibulColors.iceBlue.withValues(alpha: 0.32),
-          HaibulColors.electricBlue.withValues(alpha: 0.16),
-          HaibulColors.violet.withValues(alpha: 0.28),
-        ],
-      ).createShader(Offset.zero & size);
-    canvas.drawPath(hex, hexFill);
-
-    final hexStroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Colors.white,
-          HaibulColors.iceBlue,
-          HaibulColors.violet,
-        ],
-      ).createShader(Offset.zero & size);
-    canvas.drawPath(hex, hexStroke);
-
-    // Inner glowing orbital ring.
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(-0.55);
-    final ringPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3
-      ..color = HaibulColors.iceBlue.withValues(alpha: 0.9);
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: r * 1.45, height: r * 0.56),
-      ringPaint,
-    );
-    canvas.restore();
-
-    // Central luminous core dot.
-    final corePaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          Colors.white,
-          HaibulColors.iceBlue,
-          HaibulColors.electricBlue.withValues(alpha: 0.0),
-        ],
-      ).createShader(Rect.fromCircle(center: center, radius: r * 0.45));
-    canvas.drawCircle(center, r * 0.45, corePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

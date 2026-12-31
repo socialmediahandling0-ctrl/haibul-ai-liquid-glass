@@ -29,6 +29,12 @@ class _HaibulAiAppState extends State<HaibulAiApp> {
   final HaibulAppState _appState = HaibulAppState();
 
   @override
+  void initState() {
+    super.initState();
+    _appState.initialize();
+  }
+
+  @override
   void dispose() {
     _appState.dispose();
     super.dispose();

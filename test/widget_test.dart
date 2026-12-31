@@ -135,4 +135,41 @@ void main() {
     }
     tester.view.reset();
   });
+
+  testWidgets('Settings opens Account, Subscription Plans, and Voice screens',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const HaibulAiApp());
+    await pumpFrames(tester);
+
+    await tester.tap(find.text('Settings'));
+    await pumpFrames(tester, 8);
+
+    await tester.tap(find.text('Account & Privacy'));
+    await pumpFrames(tester, 8);
+    expect(find.text('Auth Backend Not Configured'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await pumpFrames(tester, 8);
+
+    await tester.tap(find.text('Subscription Plans'));
+    await pumpFrames(tester, 8);
+    expect(find.text('Play Billing Setup Required'), findsOneWidget);
+    expect(find.text('FREE'), findsOneWidget);
+    expect(find.text('PRO'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('PREMIUM'),
+      find.byType(ListView).first,
+      const Offset(0, -300),
+    );
+    expect(find.text('PREMIUM'), findsOneWidget);
+    Navigator.of(tester.element(find.text('PREMIUM'))).pop();
+    await pumpFrames(tester, 8);
+
+    await tester.tap(find.text('Language & Voice'));
+    await pumpFrames(tester, 8);
+    expect(find.textContaining('Microphone Permission:'), findsOneWidget);
+  });
 }

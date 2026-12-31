@@ -262,6 +262,132 @@ class HomeScreen extends StatelessWidget {
                       );
                     },
                   ),
+
+                  const SizedBox(height: 22),
+
+                  // Quick AI Actions
+                  const Text(
+                    'QUICK ACTIONS',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.6,
+                      color: HaibulColors.iceBlue,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _QuickActionChip(
+                          icon: Icons.edit_note_rounded,
+                          label: 'Plan Day',
+                          accent: HaibulColors.cyan,
+                          onTap: () => _openAssistant(
+                            context,
+                            AssistantProfile.byId(AssistantId.maya),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickActionChip(
+                          icon: Icons.mic_rounded,
+                          label: 'Voice Mode',
+                          accent: HaibulColors.brightAzure,
+                          onTap: () => _openAssistant(
+                            context,
+                            AssistantProfile.byId(AssistantId.jarvis),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickActionChip(
+                          icon: Icons.code_rounded,
+                          label: 'Tech & Code',
+                          accent: HaibulColors.crimson,
+                          onTap: () => _openAssistant(
+                            context,
+                            AssistantProfile.byId(AssistantId.ultron),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickActionChip(
+                          icon: Icons.auto_awesome_rounded,
+                          label: 'Unified Core',
+                          accent: HaibulColors.violet,
+                          onTap: () => _openAssistant(
+                            context,
+                            AssistantProfile.byId(AssistantId.haibul),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  if (state.activeConversations.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    const Text(
+                      'RECENT CONVERSATIONS',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.6,
+                        color: HaibulColors.iceBlue,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ...state.activeConversations.take(3).map((thread) {
+                      final profile = AssistantProfile.byId(thread.assistantId);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: LiquidPressScale(
+                          onTap: () {
+                            state.openConversation(thread);
+                            _openAssistant(context, profile);
+                          },
+                          child: LiquidGlassContainer(
+                            borderRadius: 18,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            accentColor: profile.primaryColor,
+                            secondaryAccent: profile.secondaryColor,
+                            surfaceAlpha: 0.08,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.chat_bubble_outline_rounded,
+                                  size: 16,
+                                  color: profile.highlightColor,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    thread.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: HaibulColors.frostWhite,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  profile.shortName,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: profile.highlightColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
                 ],
               ),
             ),
@@ -546,3 +672,49 @@ class _VoiceActivationButton extends StatelessWidget {
     );
   }
 }
+
+class _QuickActionChip extends StatelessWidget {
+  const _QuickActionChip({
+    required this.icon,
+    required this.label,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LiquidPressScale(
+      onTap: onTap,
+      child: LiquidGlassContainer(
+        borderRadius: 20,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        accentColor: accent,
+        secondaryAccent: HaibulColors.violet,
+        surfaceAlpha: 0.085,
+        glowIntensity: 0.1,
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: accent),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12.2,
+                fontWeight: FontWeight.w600,
+                color: HaibulColors.frostWhite,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
