@@ -1,0 +1,81 @@
+name: Build HAIBUL AI v2 Test Preview APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'upgrade/production-v2' ]
+    paths:
+      - '.github/workflows/test-preview-apk.yml'
+
+jobs:
+  build-test-apk:
+    name: Build Test Preview APK (Pre-release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Validate dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Run unit & widget tests
+        run: flutter test
+
+      - name: Build debug-signed test APK (NOT for Play Store)
+        env:
+          ORG_GRADLE_PROJECT_allowDebugSigning: "true"
+        run: |
+          flutter build apk --release
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/haibul-ai-v2-test-preview.apk
+          ls -lh build/app/outputs/flutter-apk/haibul-ai-v2-test-preview.apk
+
+      - name: Upload test APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: haibul-ai-v2-test-preview-apk
+          path: build/app/outputs/flutter-apk/haibul-ai-v2-test-preview.apk
+          retention-days: 14
+
+      - name: Publish GitHub Pre-release for phone testing
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0-test.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: HAIBUL AI v2.0.0 Test Preview (Build #${{ github.run_number }})
+          prerelease: true
+          make_latest: "false"
+          body: |
+            > **TEST / PRE-RELEASE BUILD ONLY** — Debug-signed for personal phone testing. Not a production Play Store release.
+
+            Includes:
+            - Custom uploaded HAIBUL AI glowing orb logo (in-app, launcher & adaptive icons, dark splash)
+            - Liquid Glass UI + pseudo-3D animated AI Orb (`Idle` / `Listening` / `Thinking`)
+            - 4 assistants (`MAYA AI`, `JARVIS AI`, `ULTRON AI`, `HAIBUL AI`)
+            - Native Android Keystore AES-256-GCM storage & SpeechRecognizer/TTS bridge
+            - New `Account & Privacy`, `Subscription Plans`, and `Voice & Language` screens
+            - Conversation search, rename, archive/restore, and delete
+
+            ### Install on Android
+            1. Download `haibul-ai-v2-test-preview.apk` below.
+            2. Open it and allow **Install unknown apps** if prompted.
+            3. Launch **HAIBUL AI**.
+          files: build/app/outputs/flutter-apk/haibul-ai-v2-test-preview.apk
