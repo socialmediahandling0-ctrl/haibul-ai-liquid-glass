@@ -15,7 +15,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const HaibulAiApp());
+    await tester.pumpWidget(const HaibulAiApp(skipSplash: true));
     await pumpFrames(tester);
 
     expect(find.text("Hello, I'm Haibul."), findsOneWidget);
@@ -37,7 +37,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const HaibulAiApp());
+    await tester.pumpWidget(const HaibulAiApp(skipSplash: true));
     await pumpFrames(tester);
 
     expect(find.textContaining('Core standing by'), findsOneWidget);
@@ -62,7 +62,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const HaibulAiApp());
+    await tester.pumpWidget(const HaibulAiApp(skipSplash: true));
     await pumpFrames(tester);
 
     // Ensure MAYA AI card is scrolled into view and open it.
@@ -107,7 +107,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const HaibulAiApp());
+    await tester.pumpWidget(const HaibulAiApp(skipSplash: true));
     await pumpFrames(tester);
 
     await tester.tap(find.text('Assistants'));
@@ -129,7 +129,7 @@ void main() {
     for (final size in const [Size(360, 780), Size(1280, 800)]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
-      await tester.pumpWidget(const HaibulAiApp());
+      await tester.pumpWidget(const HaibulAiApp(skipSplash: true));
       await pumpFrames(tester, 6);
       expect(tester.takeException(), isNull, reason: 'Overflow at $size');
     }
@@ -142,7 +142,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const HaibulAiApp());
+    await tester.pumpWidget(const HaibulAiApp(skipSplash: true));
     await pumpFrames(tester);
 
     await tester.tap(find.text('Settings'));
@@ -171,5 +171,29 @@ void main() {
     await tester.tap(find.text('Language & Voice'));
     await pumpFrames(tester, 8);
     expect(find.textContaining('Microphone Permission:'), findsOneWidget);
+  });
+
+  testWidgets('StartupSplashScreen animates logo, holds during init, then enters Home',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const HaibulAiApp());
+    await tester.pump(const Duration(milliseconds: 120));
+
+    expect(find.text('HAIBUL AI'), findsOneWidget);
+    expect(find.text('SPATIAL AI OS'), findsOneWidget);
+    expect(find.textContaining('Waking Spatial Core'), findsOneWidget);
+    expect(find.text("Hello, I'm Haibul."), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Advance past minimum splash hold + exit/switch transition.
+    for (var i = 0; i < 65; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text("Hello, I'm Haibul."), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
